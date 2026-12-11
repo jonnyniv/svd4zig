@@ -3,28 +3,49 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
+    zls-flake = {
+      url = "github:zigtools/zls?ref=0.17.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    zig2nix = {
+      url = "github:Cloudef/zig2nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
     {
-      self,
       nixpkgs,
+      zls-flake,
+      zig2nix,
+      ...
     }:
     let
       supportedSystems = [ "x86_64-linux" ];
-      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
-      syspkgs = forAllSystems (system: nixpkgs.legacyPackages.${system});
+      forAllSystems =
+        f:
+        let
+          perSystem = nixpkgs.lib.genAttrs supportedSystems f;
+          firstSystem = perSystem.${builtins.head supportedSystems};
+        in
+        nixpkgs.lib.mapAttrs (
+          name: _: nixpkgs.lib.genAttrs supportedSystems (system: perSystem.${system}.${name})
+        ) firstSystem;
     in
-    {
-      formatter = forAllSystems (system: syspkgs.${system}.nixfmt-tree);
-      devShell = forAllSystems (
-        system:
-        syspkgs.${system}.mkShell {
-          packages = with syspkgs.${system}; [
-            zls_0_16
-            zig_0_16
-          ];
-        }
-      );
-    };
+    forAllSystems (
+      system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+        zls = zls-flake.packages.${system}.zls;
+        env = zig2nix.zig-env.${system} {
+          zig = zig2nix.packages.${system}.zig-0_17_0;
+          zls = zls;
+        };
+
+      in
+      {
+        formatter = pkgs.nixfmt-tree;
+        devShells.default = env.mkShell { };
+      }
+    );
 }

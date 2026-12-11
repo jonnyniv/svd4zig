@@ -480,7 +480,7 @@ pub const Register = struct {
         , .{ name, name });
 
         // Sort fields from LSB to MSB for next step
-        std.mem.sort(Field, self.fields.items, {}, fieldsSortCompare);
+        std.sort.block(Field, self.fields.items, {}, fieldsSortCompare);
 
         var last_uncovered_bit: u32 = 0;
         for (self.fields.items) |field| {
