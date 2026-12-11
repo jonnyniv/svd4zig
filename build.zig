@@ -4,7 +4,7 @@ const builtin = @import("builtin");
 
 pub fn build(b: *Builder) void {
     const target = b.standardTargetOptions(.{});
-    const exe_mod = b.createModule(.{
+    const exe_mod = b.addModule("svd4zig", .{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
     });
